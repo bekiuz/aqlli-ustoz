@@ -14,6 +14,7 @@ from aiogram.client.default import DefaultBotProperties
 from dotenv import load_dotenv
 
 from ai_client import AIClient
+from history import trim_history
 
 load_dotenv()
 
@@ -107,9 +108,8 @@ async def handle_message(message: types.Message):
         history.append({"role": "user", "content": user_text})
         history.append({"role": "assistant", "content": reply})
 
-        # Tarixni cheklash
-        if len(history) > MAX_HISTORY * 2:
-            user_histories[user_id] = history[-(MAX_HISTORY * 2):]
+        # Keep the latest complete user/assistant turns in memory.
+        user_histories[user_id] = trim_history(history, MAX_HISTORY * 2)
 
         await message.answer(reply)
 
