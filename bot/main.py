@@ -55,18 +55,18 @@ async def cmd_start(message: types.Message):
     user_histories.pop(message.from_user.id, None)
 
     text = (
-        "Assalomu alaykum! 👋\n\n"
-        "Men <b>Aqlli Ustoz</b>man — o‘zbek tilida gaplashadigan AI o‘qituvchi.\n\n"
-        "📚 Men yordam bera olaman:\n"
-        "• Matematika\n"
-        "• Ingliz tili\n"
-        "• Fizika, Kimyo, Biologiya\n"
-        "• Dasturlash asoslari\n"
-        "• DTS va IELTS ga tayyorlov\n\n"
-        "Shunchaki savolingizni yozing yoki misol yuboring!\n\n"
-        "Buyruqlar:\n"
-        "/start — Qayta boshlash\n"
-        "/clear — Suhbat tarixini tozalash\n"
+        "Assalomu alaykum! 👋\\n\\n"
+        "Men <b>Aqlli Ustoz</b>man — o‘zbek tilida gaplashadigan AI o‘qituvchi.\\n\\n"
+        "📚 Men yordam bera olaman:\\n"
+        "• Matematika\\n"
+        "• Ingliz tili\\n"
+        "• Fizika, Kimyo, Biologiya\\n"
+        "• Dasturlash asoslari\\n"
+        "• DTS va IELTS ga tayyorlov\\n\\n"
+        "Shunchaki savolingizni yozing yoki misol yuboring!\\n\\n"
+        "Buyruqlar:\\n"
+        "/start — Qayta boshlash\\n"
+        "/clear — Suhbat tarixini tozalash\\n"
         "/help — Yordam"
     )
     await message.answer(text)
@@ -75,16 +75,16 @@ async def cmd_start(message: types.Message):
 @dp.message(Command("help"))
 async def cmd_help(message: types.Message):
     text = (
-        "<b>Aqlli Ustoz — Yordam</b>\n\n"
-        "Men sizga maktab fanlari bo‘yicha tushuntirish beraman.\n\n"
-        "<b>Qanday ishlatish:</b>\n"
-        "1. Oddiy savol yozing (masalan: “Kvadrat tenglama nima?”)\n"
-        "2. Misollarni yuboring (masalan: “2x + 5 = 15 ni yech”)\n"
-        "3. Ingliz tili qoidalarini so‘rang\n\n"
-        "<b>Buyruqlar:</b>\n"
-        "/start — Botni qayta ishga tushirish\n"
-        "/clear — Suhbat xotirasini tozalash\n"
-        "/help — Ushbu yordam\n\n"
+        "<b>Aqlli Ustoz — Yordam</b>\\n\\n"
+        "Men sizga maktab fanlari bo‘yicha tushuntirish beraman.\\n\\n"
+        "<b>Qanday ishlatish:</b>\\n"
+        "1. Oddiy savol yozing (masalan: “Kvadrat tenglama nima?”)\\n"
+        "2. Misollarni yuboring (masalan: “2x + 5 = 15 ni yech”)\\n"
+        "3. Ingliz tili qoidalarini so‘rang\\n\\n"
+        "<b>Buyruqlar:</b>\\n"
+        "/start — Botni qayta ishga tushirish\\n"
+        "/clear — Suhbat xotirasini tozalash\\n"
+        "/help — Ushbu yordam\\n\\n"
         "Savolingizni yozing, men yordam beraman! 🚀"
     )
     await message.answer(text)
@@ -92,7 +92,7 @@ async def cmd_help(message: types.Message):
 
 @dp.message(Command("clear"))
 async def cmd_clear(message: types.Message):
-    user_histories[message.from_user.id].clear()
+    user_histories.pop(message.from_user.id, None)
     await message.answer("✅ Suhbat tarixi tozalandi. Yangi savol berishingiz mumkin!")
 
 
@@ -126,7 +126,7 @@ async def handle_message(message: types.Message):
     except Exception as e:
         logger.error(f"Xatolik: {e}", exc_info=True)
         await message.answer(
-            "Kechirasiz, hozir javob bera olmadim. 😔\n"
+            "Kechirasiz, hozir javob bera olmadim. 😔\\n"
             "Birozdan keyin qayta urinib ko‘ring yoki /clear buyrug‘ini bosing."
         )
 
