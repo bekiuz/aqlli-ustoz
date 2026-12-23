@@ -5,7 +5,7 @@ Aqlli Ustoz — O‘zbek tilida AI o‘qituvchi Telegram bot
 import asyncio
 import logging
 import os
-from collections import defaultdict
+from collections import OrderedDict
 
 from aiogram import Bot, Dispatcher, F, types
 from aiogram.filters import Command, CommandStart
@@ -34,15 +34,25 @@ ai = AIClient()
 
 # Har bir foydalanuvchi uchun suhbat tarixi (xotirada saqlanadi)
 # Keyinchalik database ga o‘tkazish mumkin
-user_histories: dict[int, list] = defaultdict(list)
+user_histories: OrderedDict[int, list] = OrderedDict()
 MAX_HISTORY = 10  # Oxirgi 10 ta xabar
+MAX_ACTIVE_USERS = 2000  # Xotirada saqlanadigan faol suhbatlar limiti
+
+
+def get_user_history(user_id: int) -> list:
+    """Keep recent users in memory and evict the least recently used chat."""
+    history = user_histories.pop(user_id, [])
+    user_histories[user_id] = history
+    while len(user_histories) > MAX_ACTIVE_USERS:
+        user_histories.popitem(last=False)
+    return history
 
 
 # ========== Handlers ==========
 
 @dp.message(CommandStart())
 async def cmd_start(message: types.Message):
-    user_histories[message.from_user.id].clear()
+    user_histories.pop(message.from_user.id, None)
 
     text = (
         "Assalomu alaykum! 👋\n\n"
@@ -98,7 +108,7 @@ async def handle_message(message: types.Message):
     await bot.send_chat_action(message.chat.id, "typing")
 
     try:
-        history = user_histories[user_id]
+        history = get_user_history(user_id)
 
         # AI dan javob olish
         reply = await ai.chat(user_text, history)
