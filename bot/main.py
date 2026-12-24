@@ -5,7 +5,6 @@ Aqlli Ustoz — O‘zbek tilida AI o‘qituvchi Telegram bot
 import asyncio
 import logging
 import os
-from collections import OrderedDict
 
 from aiogram import Bot, Dispatcher, F, types
 from aiogram.filters import Command, CommandStart
@@ -14,46 +13,31 @@ from aiogram.client.default import DefaultBotProperties
 from dotenv import load_dotenv
 
 from ai_client import AIClient
+from history_store import (
+    MAX_HISTORY,
+    clear_user_history,
+    get_user_history,
+    trim_user_history,
+    user_histories,
+)
 
 load_dotenv()
 
-# Logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-# Bot
 TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
 if not TOKEN:
     raise ValueError("TELEGRAM_BOT_TOKEN topilmadi! .env faylini tekshiring.")
 
 bot = Bot(token=TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
 dp = Dispatcher()
-
-# AI client
 ai = AIClient()
 
-# Har bir foydalanuvchi uchun suhbat tarixi (xotirada saqlanadi)
-# Keyinchalik database ga o‘tkazish mumkin
-user_histories: OrderedDict[int, list] = OrderedDict()
-MAX_HISTORY = 10  # Oxirgi 10 ta xabar
-MAX_ACTIVE_USERS = 2000  # Xotirada saqlanadigan faol suhbatlar limiti
-
-
-def get_user_history(user_id: int) -> list:
-    """Keep recent users in memory and evict the least recently used chat."""
-    history = user_histories.pop(user_id, [])
-    user_histories[user_id] = history
-    while len(user_histories) > MAX_ACTIVE_USERS:
-        user_histories.popitem(last=False)
-    return history
-
-
-# ========== Handlers ==========
 
 @dp.message(CommandStart())
 async def cmd_start(message: types.Message):
-    user_histories.pop(message.from_user.id, None)
-
+    clear_user_history(message.from_user.id)
     text = (
         "Assalomu alaykum! 👋\n\n"
         "Men <b>Aqlli Ustoz</b>man — o‘zbek tilida gaplashadigan AI o‘qituvchi.\n\n"
@@ -92,7 +76,7 @@ async def cmd_help(message: types.Message):
 
 @dp.message(Command("clear"))
 async def cmd_clear(message: types.Message):
-    user_histories.pop(message.from_user.id, None)
+    clear_user_history(message.from_user.id)
     await message.answer("✅ Suhbat tarixi tozalandi. Yangi savol berishingiz mumkin!")
 
 
@@ -100,41 +84,28 @@ async def cmd_clear(message: types.Message):
 async def handle_message(message: types.Message):
     user_id = message.from_user.id
     user_text = message.text.strip()
-
     if not user_text:
         return
 
-    # Typing holati
     await bot.send_chat_action(message.chat.id, "typing")
 
     try:
         history = get_user_history(user_id)
-
-        # AI dan javob olish
         reply = await ai.chat(user_text, history)
-
-        # Tarixga qo‘shish
         history.append({"role": "user", "content": user_text})
         history.append({"role": "assistant", "content": reply})
-
-        # Tarixni cheklash
-        if len(history) > MAX_HISTORY * 2:
-            user_histories[user_id] = history[-(MAX_HISTORY * 2):]
-
+        trim_user_history(user_id)
         await message.answer(reply)
-
     except Exception as e:
-        logger.error(f"Xatolik: {e}", exc_info=True)
+        logger.error("Xatolik: %s", e, exc_info=True)
         await message.answer(
             "Kechirasiz, hozir javob bera olmadim. 😔\n"
             "Birozdan keyin qayta urinib ko‘ring yoki /clear buyrug‘ini bosing."
         )
 
 
-# ========== Main ==========
-
 async def main():
-    logger.info(f"Aqlli Ustoz ishga tushmoqda... Provider: {ai.provider}")
+    logger.info("Aqlli Ustoz ishga tushmoqda... Provider: %s", ai.provider)
     await dp.start_polling(bot)
 
 
