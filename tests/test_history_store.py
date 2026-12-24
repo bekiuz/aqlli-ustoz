@@ -5,6 +5,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bot"))
 
 from history_store import (  # noqa: E402
+    MAX_ACTIVE_USERS,
     MAX_HISTORY,
     clear_user_history,
     get_user_history,
@@ -30,6 +31,13 @@ class HistoryStoreTests(unittest.TestCase):
         get_user_history(1)
         self.assertEqual(list(user_histories), [2, 1])
 
+    def test_oldest_user_is_evicted_at_capacity(self):
+        for user_id in range(MAX_ACTIVE_USERS + 1):
+            get_user_history(user_id)
+        self.assertEqual(len(user_histories), MAX_ACTIVE_USERS)
+        self.assertNotIn(0, user_histories)
+        self.assertIn(MAX_ACTIVE_USERS, user_histories)
+
     def test_clear_missing_user_is_safe_and_does_not_create_entry(self):
         clear_user_history(99)
         self.assertEqual(list(user_histories), [])
@@ -48,7 +56,7 @@ class HistoryStoreTests(unittest.TestCase):
         )
         trim_user_history(3)
         self.assertEqual(len(user_histories[3]), MAX_HISTORY * 2)
-        self.assertEqual(user_histories[3][0]["content"], "4")
+        self.assertEqual(user_histories[3][0]["content"], "14")
 
     def test_trim_missing_user_is_safe(self):
         trim_user_history(123)
