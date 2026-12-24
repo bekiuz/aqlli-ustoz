@@ -1,0 +1,35 @@
+name: Aqlli Ustoz history store tests
+
+on:
+  pull_request:
+    paths:
+      - "bot/history_store.py"
+      - "bot/main.py"
+      - "tests/test_history_store.py"
+      - ".github/workflows/history-store-tests.yml"
+  push:
+    branches: [main]
+    paths:
+      - "bot/history_store.py"
+      - "bot/main.py"
+      - "tests/test_history_store.py"
+      - ".github/workflows/history-store-tests.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aqlli-history-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run history store tests
+        run: python -m unittest discover -s tests -v
