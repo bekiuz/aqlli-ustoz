@@ -5,7 +5,7 @@ Aqlli Ustoz — O‘zbek tilida AI o‘qituvchi Telegram bot
 import asyncio
 import logging
 import os
-from collections import defaultdict
+from collections import OrderedDict
 
 from aiogram import Bot, Dispatcher, F, types
 from aiogram.filters import Command, CommandStart
@@ -34,15 +34,27 @@ ai = AIClient()
 
 # Har bir foydalanuvchi uchun suhbat tarixi (xotirada saqlanadi)
 # Keyinchalik database ga o‘tkazish mumkin
-user_histories: dict[int, list] = defaultdict(list)
-MAX_HISTORY = 10  # Oxirgi 10 ta xabar
+user_histories: OrderedDict[int, list[dict]] = OrderedDict()
+MAX_HISTORY = 10  # Oxirgi 10 ta xabar jufti
+MAX_ACTIVE_USERS = 2000  # Xotirada saqlanadigan faol suhbatlar soni
+
+def get_user_history(user_id: int) -> list[dict]:
+    """Suhbatni LRU tartibida qaytaradi va xotira hajmini cheklaydi."""
+    history = user_histories.pop(user_id, [])
+    user_histories[user_id] = history
+    while len(user_histories) > MAX_ACTIVE_USERS:
+        user_histories.popitem(last=False)
+    return history
+
+def clear_user_history(user_id: int) -> None:
+    user_histories.pop(user_id, None)
 
 
 # ========== Handlers ==========
 
 @dp.message(CommandStart())
 async def cmd_start(message: types.Message):
-    user_histories[message.from_user.id].clear()
+    clear_user_history(message.from_user.id)
 
     text = (
         "Assalomu alaykum! 👋\n\n"
@@ -98,10 +110,13 @@ async def handle_message(message: types.Message):
     await bot.send_chat_action(message.chat.id, "typing")
 
     try:
-        history = user_histories[user_id]
+        history = get_user_history(user_id)
 
         # AI dan javob olish
-        reply = await ai.chat(user_text, history)
+        reply = (await ai.chat(user_text, history) or "").strip()
+        if not reply:
+            await message.answer("Hozircha javob tayyor bo‘lmadi. Savolni boshqacha yozib qayta urinib ko‘ring.")
+            return
 
         # Tarixga qo‘shish
         history.append({"role": "user", "content": user_text})
@@ -109,9 +124,11 @@ async def handle_message(message: types.Message):
 
         # Tarixni cheklash
         if len(history) > MAX_HISTORY * 2:
-            user_histories[user_id] = history[-(MAX_HISTORY * 2):]
+            history[:] = history[-(MAX_HISTORY * 2):]
 
-        await message.answer(reply)
+        # Telegram xabar limiti va AI matnidagi HTML belgilaridan himoya.
+        for start in range(0, len(reply), 3500):
+            await message.answer(reply[start:start + 3500], parse_mode=None)
 
     except Exception as e:
         logger.error(f"Xatolik: {e}", exc_info=True)
