@@ -50,6 +50,22 @@ def clear_user_history(user_id: int) -> None:
     user_histories.pop(user_id, None)
 
 
+def split_telegram_text(text: str, limit: int = 3500):
+    """Split text by Telegram's UTF-16 length budget without cutting characters."""
+    chunk = []
+    units = 0
+    for char in text:
+        char_units = 2 if ord(char) > 0xFFFF else 1
+        if units + char_units > limit and chunk:
+            yield "".join(chunk)
+            chunk = []
+            units = 0
+        chunk.append(char)
+        units += char_units
+    if chunk:
+        yield "".join(chunk)
+
+
 # ========== Handlers ==========
 
 @dp.message(CommandStart())
@@ -94,7 +110,7 @@ async def cmd_help(message: types.Message):
 
 @dp.message(Command("clear"))
 async def cmd_clear(message: types.Message):
-    user_histories[message.from_user.id].clear()
+    clear_user_history(message.from_user.id)
     await message.answer("✅ Suhbat tarixi tozalandi. Yangi savol berishingiz mumkin!")
 
 
@@ -127,8 +143,8 @@ async def handle_message(message: types.Message):
             history[:] = history[-(MAX_HISTORY * 2):]
 
         # Telegram xabar limiti va AI matnidagi HTML belgilaridan himoya.
-        for start in range(0, len(reply), 3500):
-            await message.answer(reply[start:start + 3500], parse_mode=None)
+        for chunk in split_telegram_text(reply):
+            await message.answer(chunk, parse_mode=None)
 
     except Exception as e:
         logger.error(f"Xatolik: {e}", exc_info=True)
